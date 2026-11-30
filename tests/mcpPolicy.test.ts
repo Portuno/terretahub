@@ -339,6 +339,6 @@ describe('política del MCP', () => {
     }));
     const result = await executeTool(db, 'user-1', 'buscar_agora', {});
     expect(result.body.error).toMatch(/60/);
-    expect(READ_TOOLS).toHaveLength(8);
+    expect(READ_TOOLS).toHaveLength(9);
   });
 });
