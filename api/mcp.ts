@@ -8,6 +8,7 @@ const MAX_CALLS = 60;
 
 export type McpDb = {
   from: (table: string) => any;
+  rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
 };
 
 export interface ToolOutcome {
@@ -32,6 +33,7 @@ export const READ_TOOLS = [
   'buscar_personas',
   'listar_comunidades',
   'mi_actividad',
+  'uso_del_mcp',
 ] as const;
 
 export const WRITE_TOOLS = [
@@ -227,6 +229,34 @@ const guard = async (db: McpDb, userId: string | null, writing: boolean): Promis
   if (count === null && writing) return fail('No pude contar la auditoría, así que no escribí nada.');
   if (count !== null && count >= MAX_CALLS) return fail('Llegaste al tope de 60 llamadas en esta hora.');
   return null;
+};
+
+// Cuántas veces se usó cada herramienta, por día: sólo conteos, sin usuarios ni argumentos.
+// Sale de la función mcp_uso_publico (supabase/migrations/20261130_mcp_uso_publico.sql).
+const usoDelMcp = async (db: McpDb, args: Record<string, unknown>): Promise<ToolOutcome> => {
+  const dias = Math.max(1, Math.min(90, Math.floor(Number(args.dias) || 30)));
+  if (!db.rpc) return fail('Esta base no permite consultar el uso del MCP.');
+  const { data, error } = await db.rpc('mcp_uso_publico', { dias });
+  if (error) return fail('Todavía no está la función mcp_uso_publico en la base: falta aplicar su migración.');
+  const filas = (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>;
+  const porHerramienta = new Map<string, { llamadas: number; errores: number; con_sesion: number }>();
+  for (const f of filas) {
+    const tool = String(f.tool);
+    const acc = porHerramienta.get(tool) || { llamadas: 0, errores: 0, con_sesion: 0 };
+    acc.llamadas += Number(f.llamadas) || 0;
+    acc.errores += Number(f.errores) || 0;
+    acc.con_sesion += Number(f.con_sesion) || 0;
+    porHerramienta.set(tool, acc);
+  }
+  const herramientas = [...porHerramienta.entries()]
+    .map(([tool, v]) => ({ tool, ...v }))
+    .sort((a, b) => b.llamadas - a.llamadas);
+  return ok({
+    dias,
+    llamadas: herramientas.reduce((n, h) => n + h.llamadas, 0),
+    herramientas,
+    por_dia: filas.map((f) => ({ dia: f.dia, tool: f.tool, llamadas: Number(f.llamadas) || 0 })),
+  });
 };
 
 const buscarAgora = async (db: McpDb, args: Record<string, unknown>): Promise<ToolOutcome> => {
@@ -682,6 +712,7 @@ export const executeTool = async (
     if (name === 'buscar_personas') return finishRead(db, userId, name, args, await buscarPersonas(db, args));
     if (name === 'listar_comunidades') return finishRead(db, userId, name, args, await listarComunidades(db));
     if (name === 'mi_actividad') return finishRead(db, userId, name, args, await miActividad(db, userId));
+    if (name === 'uso_del_mcp') return finishRead(db, userId, name, args, await usoDelMcp(db, args));
     if (!userId) return fail('Hace falta una sesión.');
     if (name === 'proponer_evento') return proponerEvento(db, userId, args);
     if (name === 'proponer_proyecto') return proponerProyecto(db, userId, args);
@@ -720,13 +751,29 @@ export const readResource = async (db: McpDb, uri: string): Promise<ToolOutcome>
   return fail('Ese recurso no existe.');
 };
 
+// Anotaciones MCP: las de READ_TOOLS sólo leen (un cliente las puede usar sin pedir
+// confirmación); las de escritura no destruyen nada y pasan por propuesta y confirmación.
+const READ_SET = new Set<string>(READ_TOOLS);
+const annotationsFor = (name: string) =>
+  READ_SET.has(name)
+    ? { readOnlyHint: true, openWorldHint: false }
+    : { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+
 const toolSchema = (name: string, description: string, properties: Record<string, unknown>) => ({
   name,
   description,
   inputSchema: { type: 'object', properties, additionalProperties: false },
+  annotations: annotationsFor(name),
 });
 
-const TOOL_LIST = [
+export const INSTRUCTIONS = [
+  'Terreta Hub es una plataforma de networking y comunidad en Valencia: quedadas, proyectos, el Ágora y un directorio de personas y entidades.',
+  'Sin sesión podés leer todo lo publicado: listar_eventos y ver_evento, listar_proyectos y ver_proyecto, buscar_agora, buscar_personas y listar_comunidades. Las zonas válidas están en el recurso terreta://directorio/zonas.',
+  'Con la sesión de un usuario (Authorization: Bearer) se suman mi_actividad y las de escritura, que van en dos pasos: proponer_evento o proponer_proyecto guardan un borrador y devuelven un proposal_id; crear_*, inscribirse_evento o comentar_en_agora sólo actúan si se les pasa esa propuesta confirmada por la persona.',
+  'Tope de 60 llamadas por hora por sesión. uso_del_mcp cuenta cuántas veces se usó cada herramienta.',
+].join(' ');
+
+export const TOOL_LIST = [
   toolSchema('buscar_agora', 'Busca publicaciones del Ágora. La zona tiene que existir en el directorio.', {
     texto: { type: 'string' },
     zona: { type: 'string' },
@@ -758,6 +805,9 @@ const TOOL_LIST = [
   }),
   toolSchema('listar_comunidades', 'Lista entidades jurídicas publicadas del directorio.', {}),
   toolSchema('mi_actividad', 'Posts, proyectos, quedadas e inscripciones de la sesión actual.', {}),
+  toolSchema('uso_del_mcp', 'Cuántas veces se usó cada herramienta de este MCP por día, con errores y cuántas con sesión. Sólo conteos: sin usuarios ni argumentos.', {
+    dias: { type: 'number' },
+  }),
   toolSchema('proponer_evento', 'Guarda un borrador de quedada. No crea el evento.', {
     title: { type: 'string' },
     description: { type: 'string' },
@@ -826,8 +876,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       import('@modelcontextprotocol/sdk/types.js'),
     ]);
     const server = new Server(
-      { name: 'terreta-hub', version: '1.0.0' },
-      { capabilities: { tools: {}, resources: {} } }
+      { name: 'terreta-hub', version: '1.1.0' },
+      { capabilities: { tools: {}, resources: {} }, instructions: INSTRUCTIONS }
     );
     server.setRequestHandler(schemas.ListToolsRequestSchema, async () => ({ tools: TOOL_LIST }));
     server.setRequestHandler(schemas.CallToolRequestSchema, async (request: { params: { name: string; arguments?: Record<string, unknown> } }) => {
