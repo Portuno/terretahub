@@ -59,6 +59,12 @@
     },
     "api/mcp.ts": {
       "maxDuration": 30
+    },
+    "api/v1/index.ts": {
+      "maxDuration": 30
+    },
+    "api/v1/[...path].ts": {
+      "maxDuration": 30
     }
   },
   "headers": [
