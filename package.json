@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.mcp.json",
     "import:directory": "node scripts/import-directory.mjs"
   },
   "dependencies": {

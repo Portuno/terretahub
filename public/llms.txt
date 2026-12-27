@@ -32,6 +32,8 @@ Sitio canónico: https://www.terretahub.com
 - Fichas del directorio: https://www.terretahub.com/directorio/{id}
 - Citas del directorio: https://www.terretahub.com/directorio/evento/{id}
 - Sitemap: https://www.terretahub.com/sitemap.xml
+- MCP (JSON-RPC): https://www.terretahub.com/api/mcp
+- API pública v1: https://www.terretahub.com/api/v1
 
 ## Disambiguación
 

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { executeTool, INSTRUCTIONS, READ_TOOLS, TOOL_LIST, WRITE_TOOLS, type McpDb } from '../api/mcp';
+import { ECOSYSTEM_AUTH_READ_TOOLS, ECOSYSTEM_READ_TOOLS, ECOSYSTEM_WRITE_TOOLS } from '../mcp/catalog';
 
 // Lo que encuentra un agente que llega sin conocer Terreta Hub.
 describe('MCP preparado para agentes', () => {
   it('cada herramienta declara si sólo lee, y ninguna destruye', () => {
-    expect(TOOL_LIST.map((t) => t.name).sort()).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());
+    expect(TOOL_LIST.map((t) => t.name).sort()).toEqual(
+      [...READ_TOOLS, ...WRITE_TOOLS, ...ECOSYSTEM_READ_TOOLS, ...ECOSYSTEM_AUTH_READ_TOOLS, ...ECOSYSTEM_WRITE_TOOLS].sort()
+    );
     for (const t of TOOL_LIST) {
-      const lee = (READ_TOOLS as readonly string[]).includes(t.name);
+      const lee = ([...READ_TOOLS, ...ECOSYSTEM_READ_TOOLS, ...ECOSYSTEM_AUTH_READ_TOOLS] as readonly string[]).includes(t.name);
       expect(t.annotations.readOnlyHint, t.name).toBe(lee);
       expect((t.annotations as { destructiveHint?: boolean }).destructiveHint, t.name).not.toBe(true);
       expect(t.description.length, t.name).toBeGreaterThanOrEqual(20);

@@ -1,15 +1,22 @@
 import { createHash } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import {
+  ECOSYSTEM_AUTH_READ_TOOLS,
+  ECOSYSTEM_READ_TOOLS,
+  ECOSYSTEM_RESOURCES,
+  ECOSYSTEM_TOOL_LIST,
+  ECOSYSTEM_WRITE_TOOLS,
+} from '../mcp/catalog.js';
+import { executeEcosystemTool, isEcosystemTool, readEcosystemResource } from '../mcp/dispatch.js';
+import { bearerToken, matchesEcosystemKey, readEcosystemCredential } from '../mcp/http.js';
+import type { ExecuteOptions, McpDb as SharedMcpDb } from '../mcp/types.js';
 
 const SITE_ORIGIN = 'https://www.terretahub.com';
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_CALLS = 60;
 
-export type McpDb = {
-  from: (table: string) => any;
-  rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
-};
+export type McpDb = SharedMcpDb;
 
 export interface ToolOutcome {
   body: Record<string, unknown>;
@@ -265,7 +272,7 @@ const buscarAgora = async (db: McpDb, args: Record<string, unknown>): Promise<To
   if (text(args.zona)) {
     const zone = await findZone(db, text(args.zona));
     if (zone && 'error' in zone) return fail(zone.error);
-    if (!zone) return fail('No existe esa zona.');
+    if (!zone || !('id' in zone)) return fail('No existe esa zona.');
     const prefs = await many(
       db.from('user_directory_prefs').select('user_id').eq('zone_id', zone.id).limit(200)
     );
@@ -492,7 +499,7 @@ const proponerEvento = async (db: McpDb, userId: string, args: Record<string, un
   if (text(args.zone)) {
     const zone = await findZone(db, text(args.zone));
     if (zone && 'error' in zone) return fail(zone.error);
-    if (!zone) return fail('No existe esa zona.');
+    if (!zone || !('id' in zone)) return fail('No existe esa zona.');
     zoneId = zone.id;
     zoneName = zone.name;
   }
@@ -696,10 +703,28 @@ export const executeTool = async (
   db: McpDb,
   userId: string | null,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  options: ExecuteOptions = {}
 ): Promise<ToolOutcome> => {
-  const known = ([...READ_TOOLS, ...WRITE_TOOLS] as string[]).includes(name);
+  const known = (
+    [...READ_TOOLS, ...WRITE_TOOLS, ...ECOSYSTEM_READ_TOOLS, ...ECOSYSTEM_AUTH_READ_TOOLS, ...ECOSYSTEM_WRITE_TOOLS] as string[]
+  ).includes(name);
   if (!known) return fail('Esa herramienta no existe.');
+  if (isEcosystemTool(name)) {
+    try {
+      if ((ECOSYSTEM_AUTH_READ_TOOLS as readonly string[]).includes(name) && !userId) {
+        return fail('Hace falta una sesión.');
+      }
+      if ((ECOSYSTEM_WRITE_TOOLS as readonly string[]).includes(name) && !options.ecosystem) {
+        return fail('Hace falta la clave de ecosistema.');
+      }
+      const outcome = await executeEcosystemTool(db, userId, name, args, options);
+      if ((ECOSYSTEM_WRITE_TOOLS as readonly string[]).includes(name)) return outcome;
+      return finishRead(db, userId, name, args, outcome);
+    } catch (error) {
+      return fail(clean(error instanceof Error ? error.message : undefined));
+    }
+  }
   const confirmsWrite = name.startsWith('crear_') || Boolean(text(args.proposal_id));
   const blocked = await guard(db, userId, confirmsWrite);
   if (blocked) return blocked;
@@ -748,6 +773,8 @@ export const readResource = async (db: McpDb, uri: string): Promise<ToolOutcome>
     const until = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     return listarEventos(db, { desde: now.toISOString(), hasta: until.toISOString(), limite: 50 });
   }
+  const extra = await readEcosystemResource(db, uri);
+  if (extra) return extra;
   return fail('Ese recurso no existe.');
 };
 
@@ -767,9 +794,10 @@ const toolSchema = (name: string, description: string, properties: Record<string
 });
 
 export const INSTRUCTIONS = [
-  'Terreta Hub es una plataforma de networking y comunidad en Valencia: quedadas, proyectos, el Ágora y un directorio de personas y entidades.',
-  'Sin sesión podés leer todo lo publicado: listar_eventos y ver_evento, listar_proyectos y ver_proyecto, buscar_agora, buscar_personas y listar_comunidades. Las zonas válidas están en el recurso terreta://directorio/zonas.',
-  'Con la sesión de un usuario (Authorization: Bearer) se suman mi_actividad y las de escritura, que van en dos pasos: proponer_evento o proponer_proyecto guardan un borrador y devuelven un proposal_id; crear_*, inscribirse_evento o comentar_en_agora sólo actúan si se les pasa esa propuesta confirmada por la persona.',
+  'Terreta Hub es la red social de Valencia: perfil, gente y lo que pasa en la ciudad. No está afiliada a Terreta Business Hub S.L.',
+  'Sin sesión se puede leer lo publicado: eventos, proyectos, Ágora, personas, comunidades, directorio 6×6, feed_agora, perfiles públicos y el contrato slopornot.v4. Las zonas válidas están en terreta://directorio/zonas y terreta://directorio/rejilla.',
+  'Con la sesión de un usuario (Authorization: Bearer) se suman mi_actividad, progreso_territorial y las escrituras, que van en dos pasos: proponer_evento o proponer_proyecto guardan un borrador y devuelven un proposal_id; crear_*, inscribirse_evento o comentar_en_agora solo actúan si se les pasa esa propuesta confirmada por la persona.',
+  'registrar_item_curado exige la clave de ecosistema TERRETA_ECOSYSTEM_API_KEY, no una sesión de usuario.',
   'Tope de 60 llamadas por hora por sesión. uso_del_mcp cuenta cuántas veces se usó cada herramienta.',
 ].join(' ');
 
@@ -840,6 +868,7 @@ export const TOOL_LIST = [
     proposal_id: { type: 'string' },
     borrador: { type: 'object' },
   }),
+  ...ECOSYSTEM_TOOL_LIST,
 ];
 
 const asToolResult = (outcome: ToolOutcome) => ({
@@ -855,8 +884,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       res.status(500).json({ error: { message: 'Falta la configuración de Supabase.' } });
       return;
     }
-    const header = req.headers.authorization;
-    const token = typeof header === 'string' && /^Bearer\s+/i.test(header) ? header.replace(/^Bearer\s+/i, '') : '';
+    const headers = req.headers as Record<string, unknown>;
+    const ecosystemCredential = readEcosystemCredential(headers);
+    const ecosystem = matchesEcosystemKey(ecosystemCredential);
+    const token = ecosystem ? '' : bearerToken(req.headers.authorization);
     const db: SupabaseClient = createClient(url, key, {
       global: { headers: token ? { Authorization: `Bearer ${token}` } : {} },
       auth: { persistSession: false, autoRefreshToken: false },
@@ -870,24 +901,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       }
       userId = data.user.id;
     }
+    const service = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+    const ingestDb =
+      ecosystem && service
+        ? createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
+        : null;
+    const options = { ecosystem, ingestDb };
     const [{ Server }, { StreamableHTTPServerTransport }, schemas] = await Promise.all([
       import('@modelcontextprotocol/sdk/server/index.js'),
       import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
       import('@modelcontextprotocol/sdk/types.js'),
     ]);
     const server = new Server(
-      { name: 'terreta-hub', version: '1.1.0' },
+      { name: 'terreta-hub', version: '1.2.0' },
       { capabilities: { tools: {}, resources: {} }, instructions: INSTRUCTIONS }
     );
     server.setRequestHandler(schemas.ListToolsRequestSchema, async () => ({ tools: TOOL_LIST }));
     server.setRequestHandler(schemas.CallToolRequestSchema, async (request: { params: { name: string; arguments?: Record<string, unknown> } }) => {
-      const outcome = await executeTool(db, userId, request.params.name, request.params.arguments || {});
+      const outcome = await executeTool(db, userId, request.params.name, request.params.arguments || {}, options);
       return asToolResult(outcome);
     });
     server.setRequestHandler(schemas.ListResourcesRequestSchema, async () => ({
       resources: [
         { uri: 'terreta://directorio/zonas', name: 'Zonas', mimeType: 'application/json' },
         { uri: 'terreta://eventos/semana', name: 'Semana', mimeType: 'application/json' },
+        ...ECOSYSTEM_RESOURCES,
       ],
     }));
     server.setRequestHandler(schemas.ReadResourceRequestSchema, async (request: { params: { uri: string } }) => {
