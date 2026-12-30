@@ -67,7 +67,7 @@
     "api/v1/index.ts": {
       "maxDuration": 30
     },
-    "api/v1/[...path].ts": {
+    "api/v1/[seg1].ts": {
       "maxDuration": 30
     },
     "api/v1/[seg1]/[seg2].ts": {

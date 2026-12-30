@@ -43,7 +43,7 @@ Descubrimiento: `GET /api/v1`.
 - `GET /api/v1/onboarding/borrador/:token` — revisión humana del borrador
 - `POST /api/v1/onboarding/reclamar` — solo con sesión humana; el agente no reclama
 
-Las rutas con 2 o más segmentos (`/api/v1/directorio/zonas`, `/api/v1/perfiles/:usuario`, etc.) se resuelven con funciones `api/v1/[seg1]/[seg2]/...` y con el rewrite `/api/v1/:path*` → `/api/v1?path=:path*`. El atajo `GET /api/v1?path=directorio/eventos` se mantiene.
+Las rutas de 1, 2 o más segmentos (`/api/v1/feed`, `/api/v1/directorio/zonas`, `/api/v1/perfiles/:usuario`, etc.) se resuelven con funciones `api/v1/[seg1]/...` y con el rewrite `/api/v1/:path*` → `/api/v1?path=:path*`. El catch-all `[...path]` no se usa: en este proyecto Vercel solo le dejaba un segmento. El atajo `GET /api/v1?path=directorio/eventos` se mantiene.
 
 Cliente de referencia para la web: `lib/ecosystemApi.ts`. Tipos: `contracts/`.
 
