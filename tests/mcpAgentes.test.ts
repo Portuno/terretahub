@@ -19,6 +19,8 @@ describe('MCP preparado para agentes', () => {
   it('trae instrucciones que nombran el circuito de propuesta y confirmación', () => {
     expect(INSTRUCTIONS).toContain('proposal_id');
     expect(INSTRUCTIONS).toContain('terreta://directorio/zonas');
+    expect(INSTRUCTIONS).toMatch(/solo lectura/);
+    expect(INSTRUCTIONS).toContain('Claim Link');
   });
 });
 

@@ -1,3 +1,4 @@
+import { AGENT_POLICY } from '../contracts/agentPolicy.js';
 import {
   parseSlopOrNotItem,
   SLOPORNOT_ACTIONS,
@@ -34,6 +35,7 @@ export const slopContract = (): ToolOutcome =>
     acciones: SLOPORNOT_ACTIONS,
     destinos: SLOPORNOT_TARGETS,
     campos: ['id', 'score', 'banda', 'accion', 'comentario', 'tags', 'fuente', 'target_type', 'target_id'],
+    politica_agentes: AGENT_POLICY,
   });
 
 export const listCuratedItems = async (db: McpDb, args: Record<string, unknown>): Promise<ToolOutcome> => {

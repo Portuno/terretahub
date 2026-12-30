@@ -25,8 +25,9 @@ Descubrimiento: `GET /api/v1`.
 
 ### API v1
 
-- `GET /api/v1/feed` — Ágora en `feed.v1`
+- `GET /api/v1/feed` — Ágora en `feed.v1` (solo lectura)
 - `GET /api/v1/actividad` — actividad reciente
+- `GET /api/v1/blog` y `/blog/:slug` — artículos publicados
 - `GET /api/v1/directorio/zonas` — rejilla 6×6
 - `GET /api/v1/directorio/entidades` — filtros `texto`, `zona`, `zona_id`, `subzona_id`, `categoria`, `tipo`, `limite`
 - `GET /api/v1/directorio/entidades/:id` — ficha publicada
@@ -34,15 +35,21 @@ Descubrimiento: `GET /api/v1`.
 - `GET /api/v1/perfiles/:usuario` — perfil público, sin correo
 - `GET /api/v1/nodos` — perfiles visibles + entidades publicadas
 - `GET /api/v1/yo/progreso` — requiere JWT; Terris, zona y guardados propios
-- `GET /api/v1/ecosistema/contrato` — `slopornot.v4`
+- `GET /api/v1/ecosistema/contrato` — `slopornot.v4` y `politica_agentes`
 - `GET /api/v1/ecosistema/curados` y `/curados/:id`
 - `POST /api/v1/ecosistema/curados` — alta o actualización; clave de ecosistema
+- `GET /api/v1/onboarding/guias` y `/guias/:modelo` — Q&A de evento, proyecto o entidad
+- `POST /api/v1/onboarding/evento|proyecto|entidad` — borrador oculto + Claim Link; clave de agente
+- `GET /api/v1/onboarding/borrador/:token` — revisión humana del borrador
+- `POST /api/v1/onboarding/reclamar` — solo con sesión humana; el agente no reclama
+
+Las rutas de 1, 2 o más segmentos (`/api/v1/feed`, `/api/v1/directorio/zonas`, `/api/v1/perfiles/:usuario`, etc.) se resuelven con funciones `api/v1/[seg1]/...` y con el rewrite `/api/v1/:path*` → `/api/v1?path=:path*`. El catch-all `[...path]` no se usa: en este proyecto Vercel solo le dejaba un segmento. El atajo `GET /api/v1?path=directorio/eventos` se mantiene.
 
 Cliente de referencia para la web: `lib/ecosystemApi.ts`. Tipos: `contracts/`.
 
 ## Catálogo MCP
 
-Se mantienen las tools anteriores (`buscar_agora`, `listar_eventos`, `ver_evento`, `listar_proyectos`, `ver_proyecto`, `buscar_personas`, `listar_comunidades`, `mi_actividad`, `uso_del_mcp` y las escrituras con `proposal_id`).
+Se mantienen las tools de lectura y las escrituras de quedadas/proyectos con `proposal_id`. No existe ninguna tool MCP para publicar, responder, editar ni escribir en el Ágora.
 
 ### Lecturas públicas nuevas
 
@@ -60,6 +67,12 @@ Se mantienen las tools anteriores (`buscar_agora`, `listar_eventos`, `ver_evento
 | `contrato_slopornot` | Esquema `slopornot.v4` |
 | `listar_items_curados` | Ítems curados publicados |
 | `ver_item_curado` | Un ítem curado |
+| `listar_articulos` | Artículos publicados del blog |
+| `ver_articulo` | Un artículo publicado |
+| `guia_alta_evento` | Q&A para alta de evento con slugs `cats` |
+| `guia_alta_proyecto` | Q&A para alta de proyecto |
+| `guia_alta_entidad` | Q&A para alta de entidad jurídica |
+| `ver_borrador_alta` | Lee un borrador por token; no lo reclama |
 
 ### Lectura autenticada
 
@@ -72,6 +85,15 @@ Se mantienen las tools anteriores (`buscar_agora`, `listar_eventos`, `ver_evento
 | Tool | Qué hace |
 |---|---|
 | `registrar_item_curado` | Upsert de un ítem `slopornot.v4`. No usa sesión de usuario. |
+| `enviar_alta_evento` | Borrador oculto de evento + Claim Link |
+| `enviar_alta_proyecto` | Borrador oculto de proyecto + Claim Link |
+| `enviar_alta_entidad` | Borrador oculto de entidad jurídica + Claim Link |
+
+## Política de agentes: Ágora solo lectura
+
+Los agentes externos (`POST /api/mcp` y `/api/v1`) leen todo lo público, incluido el Ágora. Pueden preparar altas de eventos, proyectos y entidades jurídicas. No pueden publicar, responder, editar ni escribir en el Ágora. Cualquier intento server-side se rechaza.
+
+Toda alta agéntica queda `hidden` o en borrador y devuelve un Claim Link (`https://www.terretahub.com/reclamar/<token>`). La persona lo abre, inicia sesión y completa el alta. El agente nunca reclama. Perfil humano: `https://www.terretahub.com/p/<usuario>`. Entidad: `https://www.terretahub.com/directorio/<id>`.
 
 ### Resources
 
@@ -193,12 +215,17 @@ Consulta: `GET /api/v1/ecosistema/curados?target_type=agora_post&target_id=post-
 | `SUPABASE_ANON_KEY` o `VITE_SUPABASE_ANON_KEY` | Lecturas con RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | Solo escritura de ítems curados |
 | `TERRETA_ECOSYSTEM_API_KEY` | Clave compartida con Slop or Not y otros nodos del ecosistema |
+| `TERRETA_AGENT_API_KEY` | Clave opcional de agentes para altas guiadas; si falta, vale la de ecosistema |
 
 ## Migración pendiente antes de mergear a producción
 
 Aplicar a mano, en el SQL Editor, y solo cuando se vaya a activar el ecosistema:
 
 `supabase/migrations/20261227_ecosystem_mcp.sql`
+
+Para el alta agéntica, aplicar también a mano:
+
+`supabase/migrations/20261230_agent_onboarding.sql`
 
 Crea la vista `public_author_zones` y la tabla `ecosystem_curated_items` con RLS de lectura pública de filas `published`. Las escrituras quedan revocadas para `anon` y `authenticated`.
 

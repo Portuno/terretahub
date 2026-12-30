@@ -15,6 +15,9 @@
     "tests/mcpAgentes.test.ts",
     "tests/mcpPolicy.test.ts",
     "tests/mcpEcosystem.test.ts",
-    "tests/contracts.test.ts"
+    "tests/contracts.test.ts",
+    "tests/v1Routing.test.ts",
+    "tests/mcpAgoraReadonly.test.ts",
+    "tests/agentOnboarding.test.ts"
   ]
 }

@@ -55,6 +55,7 @@ import { DirectoryEntityPage, DirectoryEventPage } from './components/DirectoryD
 import { ComunidadesPage } from './components/ComunidadesPage';
 import { ParaLaTerretaPage } from './components/ParaLaTerretaPage';
 import { DirectoryOnboarding } from './components/DirectoryOnboarding';
+import { ClaimDraftPage } from './components/ClaimDraftPage';
 
 const AppContent: React.FC = () => {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -535,6 +536,7 @@ const AppContent: React.FC = () => {
           <Route path="directorio" element={<DirectoryPage />} />
           <Route path="directorio/evento/:id" element={<DirectoryEventPage />} />
           <Route path="directorio/:id" element={<DirectoryEntityPage />} />
+          <Route path="reclamar/:token" element={<ClaimDraftPage />} />
           <Route path="comunidades" element={<ComunidadesPage />} />
           <Route path="para-la-terreta" element={<ParaLaTerretaPage />} />
           <Route path="para-la-terreta/onboarding" element={<DirectoryOnboarding />} />

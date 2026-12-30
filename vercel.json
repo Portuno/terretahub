@@ -23,6 +23,10 @@
       "destination": "/api/sitemap"
     },
     {
+      "source": "/api/v1/:path*",
+      "destination": "/api/v1?path=:path*"
+    },
+    {
       "source": "/p/:extension",
       "destination": "/api/p/:extension",
       "has": [
@@ -63,7 +67,16 @@
     "api/v1/index.ts": {
       "maxDuration": 30
     },
-    "api/v1/[...path].ts": {
+    "api/v1/[seg1].ts": {
+      "maxDuration": 30
+    },
+    "api/v1/[seg1]/[seg2].ts": {
+      "maxDuration": 30
+    },
+    "api/v1/[seg1]/[seg2]/[seg3].ts": {
+      "maxDuration": 30
+    },
+    "api/v1/[seg1]/[seg2]/[seg3]/[seg4].ts": {
       "maxDuration": 30
     }
   },

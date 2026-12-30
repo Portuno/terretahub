@@ -2,6 +2,8 @@ export * from './directory.js';
 export * from './feed.js';
 export * from './profile.js';
 export * from './slopornot.js';
+export * from './agentPolicy.js';
+export * from './agentOnboarding.js';
 
 export const ECOSYSTEM_PILLARS = [
   {

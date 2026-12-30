@@ -11,11 +11,22 @@ export const ECOSYSTEM_READ_TOOLS = [
   'contrato_slopornot',
   'listar_items_curados',
   'ver_item_curado',
+  'listar_articulos',
+  'ver_articulo',
+  'guia_alta_evento',
+  'guia_alta_proyecto',
+  'guia_alta_entidad',
+  'ver_borrador_alta',
 ] as const;
 
 export const ECOSYSTEM_AUTH_READ_TOOLS = ['progreso_territorial'] as const;
 
-export const ECOSYSTEM_WRITE_TOOLS = ['registrar_item_curado'] as const;
+export const ECOSYSTEM_WRITE_TOOLS = [
+  'registrar_item_curado',
+  'enviar_alta_evento',
+  'enviar_alta_proyecto',
+  'enviar_alta_entidad',
+] as const;
 
 const readAnno = { readOnlyHint: true, openWorldHint: false };
 const writeAnno = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
@@ -88,6 +99,61 @@ export const ECOSYSTEM_TOOL_LIST = [
   toolSchema('ver_item_curado', 'Muestra un ítem curado publicado por id.', {
     id: { type: 'string' },
   }),
+  toolSchema('listar_articulos', 'Lista artículos publicados del blog. El Ágora y el blog se leen; no se escriben desde el MCP.', {
+    texto: { type: 'string' },
+    limite: { type: 'number' },
+  }),
+  toolSchema('ver_articulo', 'Muestra un artículo publicado por id o slug.', {
+    id: { type: 'string' },
+    slug: { type: 'string' },
+  }),
+  toolSchema('guia_alta_evento', 'Devuelve el cuestionario Q&A para dar de alta un evento con los slugs de cats.', {}),
+  toolSchema('guia_alta_proyecto', 'Devuelve el cuestionario Q&A para dar de alta un proyecto.', {}),
+  toolSchema('guia_alta_entidad', 'Devuelve el cuestionario Q&A para dar de alta una entidad jurídica del directorio.', {}),
+  toolSchema('ver_borrador_alta', 'Lee un borrador de alta por token del Claim Link. No lo reclama.', {
+    token: { type: 'string' },
+  }),
+  toolSchema(
+    'enviar_alta_evento',
+    'Guarda un borrador oculto de evento y devuelve el Claim Link. Requiere clave de agente. No publica ni reclama.',
+    {
+      name: { type: 'string' },
+      description: { type: 'string' },
+      cats: { type: 'array' },
+      ini: { type: 'string' },
+      fin: { type: 'string' },
+      lugar: { type: 'string' },
+      zona: { type: 'string' },
+      url: { type: 'string' },
+    },
+    true
+  ),
+  toolSchema(
+    'enviar_alta_proyecto',
+    'Guarda un borrador oculto de proyecto y devuelve el Claim Link. Requiere clave de agente. No publica ni reclama.',
+    {
+      name: { type: 'string' },
+      slogan: { type: 'string' },
+      description: { type: 'string' },
+      need_summary: { type: 'string' },
+    },
+    true
+  ),
+  toolSchema(
+    'enviar_alta_entidad',
+    'Guarda un borrador oculto de entidad jurídica y devuelve el Claim Link. Rechaza personas físicas. No reclama.',
+    {
+      name: { type: 'string' },
+      tipo: { type: 'string' },
+      cats: { type: 'array' },
+      description: { type: 'string' },
+      ambito: { type: 'string' },
+      url: { type: 'string' },
+      dir: { type: 'string' },
+      zona: { type: 'string' },
+    },
+    true
+  ),
   toolSchema(
     'registrar_item_curado',
     'Registra o actualiza un ítem slopornot.v4. Requiere la clave de ecosistema, no una sesión de usuario.',
@@ -114,4 +180,5 @@ export const ECOSYSTEM_RESOURCES = [
   { uri: 'terreta://actividad/reciente', name: 'Actividad reciente', mimeType: 'application/json' },
   { uri: 'terreta://ecosistema/slopornot', name: 'Contrato Slop or Not', mimeType: 'application/json' },
   { uri: 'terreta://ecosistema/curados', name: 'Ítems curados', mimeType: 'application/json' },
+  { uri: 'terreta://blog/articulos', name: 'Artículos publicados', mimeType: 'application/json' },
 ];
