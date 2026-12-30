@@ -11,6 +11,7 @@ export interface ToolOutcome {
 export interface ExecuteOptions {
   ecosystem?: boolean;
   ingestDb?: McpDb | null;
+  agentic?: boolean;
 }
 
 export const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');

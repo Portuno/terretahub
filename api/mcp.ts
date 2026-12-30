@@ -9,6 +9,7 @@ import {
   ECOSYSTEM_WRITE_TOOLS,
 } from '../mcp/catalog.js';
 import { executeEcosystemTool, isEcosystemTool, readEcosystemResource } from '../mcp/dispatch.js';
+import { rejectAgoraWriteTool } from '../mcp/agoraGuard.js';
 import { bearerToken, matchesEcosystemKey, readEcosystemCredential } from '../mcp/http.js';
 import type { ExecuteOptions, McpDb as SharedMcpDb } from '../mcp/types.js';
 
@@ -49,7 +50,6 @@ export const WRITE_TOOLS = [
   'proponer_proyecto',
   'crear_proyecto',
   'inscribirse_evento',
-  'comentar_en_agora',
 ] as const;
 
 const limitOf = (value: unknown): number => {
@@ -665,40 +665,6 @@ const inscribirse = async (db: McpDb, userId: string, args: Record<string, unkno
   return ok({ nota: 'Inscripción registrada.' });
 };
 
-const comentar = async (db: McpDb, userId: string, args: Record<string, unknown>): Promise<ToolOutcome> => {
-  if (!text(args.proposal_id)) {
-    const faltantes: string[] = [];
-    if (!text(args.post_id)) faltantes.push('post_id');
-    if (text(args.content).length < 1) faltantes.push('comentario');
-    if (faltantes.length) return ok({ faltantes, proposal_id: null });
-    return saveProposal(db, userId, 'comentar_en_agora', {
-      post_id: text(args.post_id),
-      content: text(args.content),
-    });
-  }
-  const draft = (args.borrador && typeof args.borrador === 'object' ? args.borrador : {}) as Record<string, unknown>;
-  const recorded = await audit(db, userId, 'comentar_en_agora', { proposal_id: args.proposal_id }, { fase: 'antes' });
-  if (!recorded) return fail('No pude registrar la auditoría, así que no escribí nada.');
-  const proposal = await loadProposal(db, text(args.proposal_id));
-  if (proposal.error) return fail(proposal.error);
-  const reason = proposalRejection(proposal.row, userId, 'comentar_en_agora', payloadHash(draft));
-  if (reason) return fail(reason);
-  const inserted = await one(
-    db
-      .from('agora_comments')
-      .insert({ post_id: text(draft.post_id), author_id: userId, content: text(draft.content) })
-      .select('id')
-      .single()
-  );
-  if (inserted.error) return fail(inserted.error);
-  const closed = await db.from('mcp_proposals').update({ status: 'executed' }).eq('id', proposal.row.id).eq('user_id', userId);
-  if (closed.error) {
-    await db.from('agora_comments').delete().eq('id', inserted.row?.id).eq('author_id', userId);
-    return fail('No pude cerrar la propuesta, así que deshice el comentario.');
-  }
-  return ok({ nota: 'Comentario publicado.' });
-};
-
 export const executeTool = async (
   db: McpDb,
   userId: string | null,
@@ -706,6 +672,8 @@ export const executeTool = async (
   args: Record<string, unknown>,
   options: ExecuteOptions = {}
 ): Promise<ToolOutcome> => {
+  const agoraBlock = rejectAgoraWriteTool(name);
+  if (agoraBlock) return agoraBlock;
   const known = (
     [...READ_TOOLS, ...WRITE_TOOLS, ...ECOSYSTEM_READ_TOOLS, ...ECOSYSTEM_AUTH_READ_TOOLS, ...ECOSYSTEM_WRITE_TOOLS] as string[]
   ).includes(name);
@@ -744,7 +712,6 @@ export const executeTool = async (
     if (name === 'crear_evento') return crearEvento(db, userId, args);
     if (name === 'crear_proyecto') return crearProyecto(db, userId, args);
     if (name === 'inscribirse_evento') return inscribirse(db, userId, args);
-    if (name === 'comentar_en_agora') return comentar(db, userId, args);
     return fail('Esa herramienta no existe.');
   } catch (error) {
     return fail(clean(error instanceof Error ? error.message : undefined));
@@ -795,8 +762,10 @@ const toolSchema = (name: string, description: string, properties: Record<string
 
 export const INSTRUCTIONS = [
   'Terreta Hub es la red social de Valencia: perfil, gente y lo que pasa en la ciudad. No está afiliada a Terreta Business Hub S.L.',
-  'Sin sesión se puede leer lo publicado: eventos, proyectos, Ágora, personas, comunidades, directorio 6×6, feed_agora, perfiles públicos y el contrato slopornot.v4. Las zonas válidas están en terreta://directorio/zonas y terreta://directorio/rejilla.',
-  'Con la sesión de un usuario (Authorization: Bearer) se suman mi_actividad, progreso_territorial y las escrituras, que van en dos pasos: proponer_evento o proponer_proyecto guardan un borrador y devuelven un proposal_id; crear_*, inscribirse_evento o comentar_en_agora solo actúan si se les pasa esa propuesta confirmada por la persona.',
+  'Sin sesión se puede leer lo publicado: artículos, eventos, proyectos, Ágora, personas, comunidades, directorio 6×6, feed_agora, perfiles públicos y el contrato slopornot.v4. Las zonas válidas están en terreta://directorio/zonas y terreta://directorio/rejilla.',
+  'El Ágora es de solo lectura para agentes: no hay tools para publicar, responder, editar ni escribir en el Ágora. Esa escritura es 100 % humana.',
+  'Con la sesión de un usuario (Authorization: Bearer) se suman mi_actividad, progreso_territorial y las escrituras de quedadas o proyectos, que van en dos pasos: proponer_evento o proponer_proyecto guardan un borrador y devuelven un proposal_id; crear_* o inscribirse_evento solo actúan si se les pasa esa propuesta confirmada por la persona.',
+  'El alta guiada de eventos, proyectos y entidades jurídicas usa guia_alta_* y enviar_alta_*. Exige clave de agente o de ecosistema, deja el borrador hidden y siempre devuelve un Claim Link. El agente nunca reclama.',
   'registrar_item_curado exige la clave de ecosistema TERRETA_ECOSYSTEM_API_KEY, no una sesión de usuario.',
   'Tope de 60 llamadas por hora por sesión. uso_del_mcp cuenta cuántas veces se usó cada herramienta.',
 ].join(' ');
@@ -862,12 +831,6 @@ export const TOOL_LIST = [
     proposal_id: { type: 'string' },
     borrador: { type: 'object' },
   }),
-  toolSchema('comentar_en_agora', 'Comenta un post después de confirmar la propuesta.', {
-    post_id: { type: 'string' },
-    content: { type: 'string' },
-    proposal_id: { type: 'string' },
-    borrador: { type: 'object' },
-  }),
   ...ECOSYSTEM_TOOL_LIST,
 ];
 
@@ -902,11 +865,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       userId = data.user.id;
     }
     const service = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-    const ingestDb =
-      ecosystem && service
-        ? createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
-        : null;
-    const options = { ecosystem, ingestDb };
+    const ingestDb = service
+      ? createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
+      : null;
+    const options = { ecosystem, ingestDb, agentic: true };
     const [{ Server }, { StreamableHTTPServerTransport }, schemas] = await Promise.all([
       import('@modelcontextprotocol/sdk/server/index.js'),
       import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
@@ -925,6 +887,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       resources: [
         { uri: 'terreta://directorio/zonas', name: 'Zonas', mimeType: 'application/json' },
         { uri: 'terreta://eventos/semana', name: 'Semana', mimeType: 'application/json' },
+        { uri: 'terreta://blog/articulos', name: 'Artículos', mimeType: 'application/json' },
         ...ECOSYSTEM_RESOURCES,
       ],
     }));

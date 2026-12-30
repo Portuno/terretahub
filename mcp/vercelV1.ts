@@ -2,23 +2,13 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyCors, bearerToken, matchesEcosystemKey, readEcosystemCredential } from './http.js';
 import { handleV1 } from './rest.js';
+import { queryWithoutPath, resolveV1Path } from './v1Path.js';
 
-const queryOf = (req: VercelRequest): Record<string, unknown> => {
-  const query: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(req.query || {})) {
-    if (key === 'path') continue;
-    query[key] = Array.isArray(value) ? value[0] : value;
-  }
-  return query;
-};
+export const queryOf = (req: VercelRequest): Record<string, unknown> =>
+  queryWithoutPath((req.query || {}) as Record<string, unknown>);
 
-const pathOf = (req: VercelRequest): string => {
-  const raw = req.query?.path;
-  if (Array.isArray(raw)) return `/api/v1/${raw.join('/')}`;
-  if (typeof raw === 'string' && raw) return `/api/v1/${raw}`;
-  const url = typeof req.url === 'string' ? req.url.split('?')[0] : '/api/v1';
-  return url || '/api/v1';
-};
+export const pathOf = (req: VercelRequest): string =>
+  resolveV1Path({ query: (req.query || {}) as Record<string, unknown>, url: req.url });
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   applyCors(res);
@@ -55,10 +45,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
 
     const service = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-    const ingestDb =
-      ecosystem && service
-        ? createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
-        : null;
+    const ingestDb = service
+      ? createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
+      : null;
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const result = await handleV1(db, {

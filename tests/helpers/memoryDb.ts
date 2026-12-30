@@ -283,7 +283,23 @@ export class MemoryDb implements McpDb {
     user_totes_wallet: [{ user_id: 'user-1', balance: 24, total_earned: 36 }],
     user_totes_topic_completions: [{ user_id: 'user-1', topic_key: 'perfil' }],
     ecosystem_curated_items: [],
+    blogs: [
+      {
+        id: 'blog-1',
+        author_id: 'user-1',
+        title: 'Mapa de Ciutat Vella',
+        slug: 'ana-mapa-ciutat-vella',
+        excerpt: 'Notas de barrio',
+        content: 'Un recorrido por espacios publicados.',
+        primary_tag: 'ciudad',
+        tags: ['mapa'],
+        status: 'published',
+        created_at: '2026-12-18T10:00:00Z',
+      },
+    ],
+    agent_onboarding_drafts: [],
     mcp_audit: [],
+    mcp_proposals: [],
   };
 
   from(table: string) {
