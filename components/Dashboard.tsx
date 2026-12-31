@@ -117,6 +117,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenAuth, onLogout
         return { title: '', description: '' };
       case '/agora':
         return { title: 'Ágora', description: 'El muro de la comunidad en Valencia.' };
+      case '/criba':
+        return { title: 'Criba', description: 'Una publicación por vez, con tu propio criterio.' };
       case '/comunidad':
         return { title: 'Comunidad', description: 'Miembros, proyectos y espacios de Terreta Hub.' };
       case '/grupos':

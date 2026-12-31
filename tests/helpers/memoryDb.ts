@@ -300,6 +300,9 @@ export class MemoryDb implements McpDb {
     agent_onboarding_drafts: [],
     mcp_audit: [],
     mcp_proposals: [],
+    criba_votes: [],
+    criba_prefs: [],
+    criba_mutes: [],
   };
 
   from(table: string) {

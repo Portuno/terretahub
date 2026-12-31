@@ -38,6 +38,7 @@ Descubrimiento: `GET /api/v1`.
 - `GET /api/v1/ecosistema/contrato` — `slopornot.v4` y `politica_agentes`
 - `GET /api/v1/ecosistema/curados` y `/curados/:id`
 - `POST /api/v1/ecosistema/curados` — alta o actualización; clave de ecosistema
+- `GET /api/v1/ecosistema/corrientes` — `corrientes.v1`, temas anónimos de 7 días
 - `GET /api/v1/onboarding/guias` y `/guias/:modelo` — Q&A de evento, proyecto o entidad
 - `POST /api/v1/onboarding/evento|proyecto|entidad` — borrador oculto + Claim Link; clave de agente
 - `GET /api/v1/onboarding/borrador/:token` — revisión humana del borrador
@@ -67,6 +68,7 @@ Se mantienen las tools de lectura y las escrituras de quedadas/proyectos con `pr
 | `contrato_slopornot` | Esquema `slopornot.v4` |
 | `listar_items_curados` | Ítems curados publicados |
 | `ver_item_curado` | Un ítem curado |
+| `listar_corrientes` | Corrientes anónimas `corrientes.v1` |
 | `listar_articulos` | Artículos publicados del blog |
 | `ver_articulo` | Un artículo publicado |
 | `guia_alta_evento` | Q&A para alta de evento con slugs `cats` |
@@ -104,6 +106,7 @@ Toda alta agéntica queda `hidden` o en borrador y devuelve un Claim Link (`http
 - `terreta://actividad/reciente`
 - `terreta://ecosistema/slopornot`
 - `terreta://ecosistema/curados`
+- `terreta://ecosistema/corrientes`
 
 ## Visibilidad y datos privados
 
@@ -217,15 +220,17 @@ Consulta: `GET /api/v1/ecosistema/curados?target_type=agora_post&target_id=post-
 | `TERRETA_ECOSYSTEM_API_KEY` | Clave compartida con Slop or Not y otros nodos del ecosistema |
 | `TERRETA_AGENT_API_KEY` | Clave opcional de agentes para altas guiadas; si falta, vale la de ecosistema |
 
+## Contrato de corrientes (`corrientes.v1`)
+
+`GET /api/v1/ecosistema/corrientes` y la tool `listar_corrientes` devuelven temas de los últimos 7 días: nombre, peso 1–12 (`slopornot.v4`), si sube o baja, y cuántas personas votaron. Solo cuentan quienes encendieron «Sumar mis votos a las corrientes». Un tema aparece con al menos 5 personas distintas. Sin usuarios, sin textos y sin enlaces. Si no hay nada, lista vacía y código 200.
+
 ## Migración pendiente antes de mergear a producción
 
-Aplicar a mano, en el SQL Editor, y solo cuando se vaya a activar el ecosistema:
+Aplicar a mano, en el SQL Editor, en este orden:
 
-`supabase/migrations/20261227_ecosystem_mcp.sql`
-
-Para el alta agéntica, aplicar también a mano:
-
-`supabase/migrations/20261230_agent_onboarding.sql`
+1. `supabase/migrations/20261227_ecosystem_mcp.sql`
+2. `supabase/migrations/20261230_agent_onboarding.sql`
+3. `supabase/migrations/20261231_criba_corrientes.sql`
 
 Crea la vista `public_author_zones` y la tabla `ecosystem_curated_items` con RLS de lectura pública de filas `published`. Las escrituras quedan revocadas para `anon` y `authenticated`.
 

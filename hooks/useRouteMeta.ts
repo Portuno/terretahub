@@ -36,6 +36,10 @@ const ROUTE_META: Record<string, RouteMeta> = {
     title: 'Ágora · Terreta Hub',
     description: 'El muro de la comunidad en Valencia: publicá, comentá y enterate de lo que pasa.',
   },
+  '/criba': {
+    title: 'Criba · Terreta Hub',
+    description: 'Cribá lo que te llega: Ágora, enlaces y el JSON de Slop or Not. Una publicación por vez.',
+  },
   '/comunidad': {
     title: 'Comunidad · Terreta Hub',
     description: 'Miembros, proyectos y espacios de la comunidad de Terreta Hub en Valencia.',

@@ -26,6 +26,7 @@ Sitio canónico: https://www.terretahub.com
 
 - Home: https://www.terretahub.com/
 - Ágora: https://www.terretahub.com/agora
+- Criba: https://www.terretahub.com/criba
 - Miembros: https://www.terretahub.com/miembros
 - Proyectos: https://www.terretahub.com/proyectos
 - Perfiles públicos: https://www.terretahub.com/p/{extension}
