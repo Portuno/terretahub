@@ -33,3 +33,5 @@ export const fetchSlopContract = () => getJson('/api/v1/ecosistema/contrato');
 
 export const fetchCuratedItems = (params: Record<string, string> = {}) =>
   getJson(`/api/v1/ecosistema/curados?${new URLSearchParams(params).toString()}`);
+
+export const fetchCorrientes = () => getJson('/api/v1/ecosistema/corrientes');

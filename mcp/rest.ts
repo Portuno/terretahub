@@ -7,6 +7,7 @@ import {
   listCuratedItems,
   slopContract,
 } from './ecosystem.js';
+import { listCorrientes } from './corrientes.js';
 import {
   getDirectoryEvent,
   getEntity,
@@ -79,6 +80,7 @@ export const handleV1 = async (db: McpDb, req: RestRequest): Promise<{ status: n
           'GET /api/v1/ecosistema/contrato',
           'GET /api/v1/ecosistema/curados',
           'POST /api/v1/ecosistema/curados',
+          'GET /api/v1/ecosistema/corrientes',
           'GET /api/v1/onboarding/guias',
           'GET /api/v1/onboarding/guias/:modelo',
           'POST /api/v1/onboarding/evento',
@@ -121,6 +123,10 @@ export const handleV1 = async (db: McpDb, req: RestRequest): Promise<{ status: n
   }
   if (method === 'GET' && parts[0] === 'ecosistema' && parts[1] === 'curados') {
     return jsonOf(await listCuratedItems(db, query));
+  }
+  if (method === 'GET' && parts[0] === 'ecosistema' && parts[1] === 'corrientes') {
+    const outcome = await listCorrientes(db);
+    return { status: 200, body: outcome.body };
   }
   if (method === 'POST' && parts[0] === 'ecosistema' && parts[1] === 'curados') {
     const outcome = await ingestCuratedItem(db, req.body, req.options);

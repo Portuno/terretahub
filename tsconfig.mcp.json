@@ -10,6 +10,8 @@
     "mcp/**/*.ts",
     "contracts/**/*.ts",
     "lib/ecosystemApi.ts",
+    "lib/criba.ts",
+    "lib/slopJson.ts",
     "lib/mcpClient.ts",
     "src/vite-env.d.ts",
     "tests/mcpAgentes.test.ts",
@@ -18,6 +20,7 @@
     "tests/contracts.test.ts",
     "tests/v1Routing.test.ts",
     "tests/mcpAgoraReadonly.test.ts",
-    "tests/agentOnboarding.test.ts"
+    "tests/agentOnboarding.test.ts",
+    "tests/corrientes.test.ts"
   ]
 }

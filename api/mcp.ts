@@ -767,6 +767,7 @@ export const INSTRUCTIONS = [
   'Con la sesión de un usuario (Authorization: Bearer) se suman mi_actividad, progreso_territorial y las escrituras de quedadas o proyectos, que van en dos pasos: proponer_evento o proponer_proyecto guardan un borrador y devuelven un proposal_id; crear_* o inscribirse_evento solo actúan si se les pasa esa propuesta confirmada por la persona.',
   'El alta guiada de eventos, proyectos y entidades jurídicas usa guia_alta_* y enviar_alta_*. Exige clave de agente o de ecosistema, deja el borrador hidden y siempre devuelve un Claim Link. El agente nunca reclama.',
   'registrar_item_curado exige la clave de ecosistema TERRETA_ECOSYSTEM_API_KEY, no una sesión de usuario.',
+  'listar_corrientes lee temas anónimos de 7 días: nombre, peso 1–12, tendencia y personas. Sin usuarios, textos ni enlaces.',
   'Tope de 60 llamadas por hora por sesión. uso_del_mcp cuenta cuántas veces se usó cada herramienta.',
 ].join(' ');
 

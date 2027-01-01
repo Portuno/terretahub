@@ -56,6 +56,7 @@ import { ComunidadesPage } from './components/ComunidadesPage';
 import { ParaLaTerretaPage } from './components/ParaLaTerretaPage';
 import { DirectoryOnboarding } from './components/DirectoryOnboarding';
 import { ClaimDraftPage } from './components/ClaimDraftPage';
+import { CribaPage } from './components/CribaPage';
 
 const AppContent: React.FC = () => {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -527,6 +528,7 @@ const AppContent: React.FC = () => {
           <Route index element={<LandingPage />} />
           <Route path="explorar" element={<LandingPage />} />
           <Route path="agora" element={<AgoraFeed user={user} onOpenAuth={handleOpenAuth} />} />
+          <Route path="criba" element={<CribaPage user={user} onOpenAuth={handleOpenAuth} />} />
           <Route path="comunidad" element={<CommunityHubPage />} />
           <Route path="grupos" element={<GruposComingPage />} />
           <Route path="miembros" element={<CommunityPage user={user} onOpenAuth={handleOpenAuth} />} />

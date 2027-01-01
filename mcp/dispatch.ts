@@ -1,4 +1,5 @@
 import { getPublicBlog, listPublicBlogs } from './blogs.js';
+import { listCorrientes } from './corrientes.js';
 import { getCuratedItem, ingestCuratedItem, listCuratedItems, slopContract } from './ecosystem.js';
 import { getDirectoryEvent, getEntity, listPublicZones, searchDirectoryEvents, searchEntities } from './directory.js';
 import { readAgoraFeed, readRecentActivity } from './feed.js';
@@ -41,6 +42,7 @@ export const executeEcosystemTool = async (
   if (name === 'contrato_slopornot') return slopContract();
   if (name === 'listar_items_curados') return listCuratedItems(db, args);
   if (name === 'ver_item_curado') return getCuratedItem(db, args);
+  if (name === 'listar_corrientes') return listCorrientes(db);
   if (name === 'listar_articulos') return listPublicBlogs(db, args);
   if (name === 'ver_articulo') return getPublicBlog(db, args);
   if (name === 'guia_alta_evento') return getOnboardingGuide({ modelo: 'evento' });
@@ -60,6 +62,7 @@ export const readEcosystemResource = async (db: McpDb, uri: string): Promise<Too
   if (uri === 'terreta://actividad/reciente') return readRecentActivity(db, { limite: 20 });
   if (uri === 'terreta://ecosistema/slopornot') return slopContract();
   if (uri === 'terreta://ecosistema/curados') return listCuratedItems(db, { limite: 20 });
+  if (uri === 'terreta://ecosistema/corrientes') return listCorrientes(db);
   if (uri === 'terreta://blog/articulos') return listPublicBlogs(db, { limite: 20 });
   if (uri === 'terreta://agentes/politica') return slopContract();
   return null;

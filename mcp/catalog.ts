@@ -11,6 +11,7 @@ export const ECOSYSTEM_READ_TOOLS = [
   'contrato_slopornot',
   'listar_items_curados',
   'ver_item_curado',
+  'listar_corrientes',
   'listar_articulos',
   'ver_articulo',
   'guia_alta_evento',
@@ -99,6 +100,11 @@ export const ECOSYSTEM_TOOL_LIST = [
   toolSchema('ver_item_curado', 'Muestra un ítem curado publicado por id.', {
     id: { type: 'string' },
   }),
+  toolSchema(
+    'listar_corrientes',
+    'Lee las corrientes anónimas de los últimos 7 días: tema, peso 1–12, si sube o baja y cuántas personas votaron. Sin usuarios, textos ni enlaces.',
+    {}
+  ),
   toolSchema('listar_articulos', 'Lista artículos publicados del blog. El Ágora y el blog se leen; no se escriben desde el MCP.', {
     texto: { type: 'string' },
     limite: { type: 'number' },
@@ -180,5 +186,6 @@ export const ECOSYSTEM_RESOURCES = [
   { uri: 'terreta://actividad/reciente', name: 'Actividad reciente', mimeType: 'application/json' },
   { uri: 'terreta://ecosistema/slopornot', name: 'Contrato Slop or Not', mimeType: 'application/json' },
   { uri: 'terreta://ecosistema/curados', name: 'Ítems curados', mimeType: 'application/json' },
+  { uri: 'terreta://ecosistema/corrientes', name: 'Corrientes anónimas', mimeType: 'application/json' },
   { uri: 'terreta://blog/articulos', name: 'Artículos publicados', mimeType: 'application/json' },
 ];

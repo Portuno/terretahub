@@ -37,6 +37,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const menuItems = [
     { id: 'agora', path: '/agora', label: 'Ágora', icon: <MessageSquareText size={20} /> },
+    { id: 'criba', path: '/criba', label: 'Criba', icon: <MessageSquareText size={20} /> },
     { id: 'comunidad', path: '/comunidad', label: 'Comunidad', icon: <Users size={20} /> },
     { id: 'proyectos', path: '/proyectos', label: 'Proyectos', icon: <FolderKanban size={20} /> },
     { id: 'eventos', path: '/eventos', label: 'Quedadas', icon: <CalendarDays size={20} /> },
